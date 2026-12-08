@@ -1,0 +1,383 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitives & Identity Helpers ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.size() >= 5 && email.size() <= 120 && email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function authEmailLower() {
+      return request.auth.token.email.lower();
+    }
+
+    function isBootstrappedMaster() {
+      return isVerified() && authEmailLower() == 'jairosenna14@gmail.com';
+    }
+
+    function userExists() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function currentUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isMasterAdmin() {
+      return isBootstrappedMaster() || (
+        isVerified() &&
+        userExists() &&
+        currentUserData().role == 'admin_master' &&
+        currentUserData().status == 'ativo'
+      );
+    }
+
+    function isActiveDirector() {
+      return isVerified() &&
+        userExists() &&
+        currentUserData().role == 'diretor' &&
+        currentUserData().status == 'ativo';
+    }
+
+    function isDirectorOrMaster() {
+      return isMasterAdmin() || isActiveDirector();
+    }
+
+    function isActiveUser() {
+      return isBootstrappedMaster() || (
+        isVerified() &&
+        userExists() &&
+        currentUserData().status == 'ativo'
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'name', 'email', 'role', 'status',
+          'commissionRate', 'monthlyGoal', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'name', 'email', 'photoUrl', 'role', 'status',
+          'commissionRate', 'monthlyGoal', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 100 &&
+        isValidEmail(data.email) &&
+        (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+        data.role in ['admin_master', 'diretor', 'vendedor'] &&
+        data.status in ['ativo', 'pendente', 'inativo'] &&
+        (data.commissionRate is int || data.commissionRate is float) &&
+        data.commissionRate >= 0 && data.commissionRate <= 50 &&
+        (data.monthlyGoal is int || data.monthlyGoal is float) &&
+        data.monthlyGoal >= 0 && data.monthlyGoal <= 1000000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTeamInvite(data) {
+      return data.keys().hasAll([
+          'email', 'name', 'role', 'commissionRate',
+          'monthlyGoal', 'invitedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'email', 'name', 'role', 'commissionRate',
+          'monthlyGoal', 'invitedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidEmail(data.email) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 100 &&
+        data.role in ['diretor', 'vendedor'] &&
+        (data.commissionRate is int || data.commissionRate is float) &&
+        data.commissionRate >= 0 && data.commissionRate <= 50 &&
+        (data.monthlyGoal is int || data.monthlyGoal is float) &&
+        data.monthlyGoal >= 0 && data.monthlyGoal <= 1000000 &&
+        isValidId(data.invitedBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStudent(data) {
+      return data.keys().hasAll([
+          'fullName', 'cpf', 'email', 'whatsapp', 'courseName',
+          'coursePrice', 'commissionRate', 'commissionAmount', 'commissionStatus',
+          'enrollmentStatus', 'sellerId', 'sellerName', 'notes', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'fullName', 'cpf', 'email', 'whatsapp', 'courseName',
+          'coursePrice', 'paymentMethod', 'paymentStatus',
+          'commissionRate', 'commissionAmount', 'commissionStatus',
+          'enrollmentStatus', 'sellerId', 'sellerName', 'notes', 'paidAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.fullName is string && data.fullName.size() >= 3 && data.fullName.size() <= 120 &&
+        data.cpf is string && data.cpf.size() == 14 && data.cpf.matches('^\\d{3}\\.\\d{3}\\.\\d{3}-\\d{2}$') &&
+        isValidEmail(data.email) &&
+        data.whatsapp is string && data.whatsapp.size() >= 14 && data.whatsapp.size() <= 15 && data.whatsapp.matches('^\\(\\d{2}\\)\\s\\d{4,5}-\\d{4}$') &&
+        data.courseName is string && data.courseName.size() >= 2 && data.courseName.size() <= 120 &&
+        (data.coursePrice is int || data.coursePrice is float) &&
+        data.coursePrice >= 0 && data.coursePrice <= 100000 &&
+        (!('paymentMethod' in data) || data.paymentMethod in ['pix', 'cartao', 'boleto', 'outro']) &&
+        (!('paymentStatus' in data) || data.paymentStatus in ['aguardando', 'confirmado']) &&
+        (data.commissionRate is int || data.commissionRate is float) &&
+        data.commissionRate >= 0 && data.commissionRate <= 50 &&
+        (data.commissionAmount is int || data.commissionAmount is float) &&
+        data.commissionAmount >= 0 && data.commissionAmount <= data.coursePrice &&
+        data.commissionStatus in ['pendente', 'aprovado', 'pago', 'cancelado'] &&
+        data.enrollmentStatus in ['ativa', 'concluida', 'cancelada'] &&
+        isValidId(data.sellerId) &&
+        data.sellerName is string && data.sellerName.size() >= 2 && data.sellerName.size() <= 100 &&
+        data.notes is string && data.notes.size() <= 500 &&
+        (!('paidAt' in data) || data.paidAt is timestamp) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll([
+          'action', 'summary', 'actorUid', 'actorName', 'actorRole', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'action', 'summary', 'actorUid', 'actorName', 'actorRole', 'createdAt'
+        ]) &&
+        data.action in [
+          'matricula_criada',
+          'pagamento_aluno_confirmado',
+          'pagamento_aluno_pendente',
+          'comissao_aprovada',
+          'comissao_paga',
+          'comissao_cancelada',
+          'dados_editados'
+        ] &&
+        data.summary is string && data.summary.size() >= 3 && data.summary.size() <= 240 &&
+        isValidId(data.actorUid) &&
+        data.actorName is string && data.actorName.size() >= 2 && data.actorName.size() <= 100 &&
+        data.actorRole in ['admin_master', 'diretor', 'vendedor'] &&
+        data.createdAt is timestamp;
+    }
+
+    function hasInviteForSelf() {
+      return exists(/databases/$(database)/documents/team_invites/$(authEmailLower()));
+    }
+
+    function inviteForSelf() {
+      return get(/databases/$(database)/documents/team_invites/$(authEmailLower())).data;
+    }
+
+    // --- Collection: users/{userId} ---
+    match /users/{userId} {
+      allow get: if isVerified() && isValidId(userId) && (isOwner(userId) || isDirectorOrMaster());
+      allow list: if isVerified() && isDirectorOrMaster();
+
+      allow create: if isVerified() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().email.lower() == authEmailLower() &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          (isBootstrappedMaster() && incoming().role == 'admin_master' && incoming().status == 'ativo') ||
+          (
+            hasInviteForSelf() &&
+            incoming().role == inviteForSelf().role &&
+            incoming().status == 'ativo' &&
+            incoming().commissionRate == inviteForSelf().commissionRate &&
+            incoming().monthlyGoal == inviteForSelf().monthlyGoal
+          ) ||
+          (
+            !hasInviteForSelf() &&
+            incoming().role == 'vendedor' &&
+            incoming().status == 'pendente' &&
+            incoming().commissionRate == 15 &&
+            incoming().monthlyGoal == 10000
+          )
+        );
+
+      allow update: if isVerified() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            isMasterAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'photoUrl', 'role', 'status', 'commissionRate', 'monthlyGoal', 'updatedAt'
+            ])
+          ) ||
+          (
+            isActiveDirector() &&
+            existing().role == 'vendedor' &&
+            incoming().role == 'vendedor' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'photoUrl', 'status', 'commissionRate', 'monthlyGoal', 'updatedAt'
+            ])
+          ) ||
+          (
+            isOwner(userId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'photoUrl', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isVerified() && isValidId(userId) && isMasterAdmin() && !isOwner(userId);
+    }
+
+    // --- Collection: team_invites/{inviteEmail} ---
+    match /team_invites/{inviteEmail} {
+      allow get: if isVerified() &&
+        isValidEmail(inviteEmail) &&
+        (isDirectorOrMaster() || inviteEmail == authEmailLower());
+
+      allow list: if isVerified() && isDirectorOrMaster();
+
+      allow create: if isVerified() &&
+        isValidEmail(inviteEmail) &&
+        isValidTeamInvite(incoming()) &&
+        incoming().email == inviteEmail &&
+        incoming().email == incoming().email.lower() &&
+        incoming().invitedBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isMasterAdmin() || (isActiveDirector() && incoming().role == 'vendedor'));
+
+      allow update: if isVerified() &&
+        isValidEmail(inviteEmail) &&
+        isValidTeamInvite(incoming()) &&
+        incoming().email == existing().email &&
+        incoming().invitedBy == existing().invitedBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (isMasterAdmin() || (isActiveDirector() && existing().role == 'vendedor' && incoming().role == 'vendedor')) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'role', 'commissionRate', 'monthlyGoal', 'updatedAt'
+        ]);
+
+      allow delete: if isVerified() &&
+        isValidEmail(inviteEmail) &&
+        (isMasterAdmin() || (isActiveDirector() && existing().role == 'vendedor') || inviteEmail == authEmailLower());
+    }
+
+    // --- Collection: students/{studentId} ---
+    match /students/{studentId} {
+      allow get: if isVerified() &&
+        isValidId(studentId) &&
+        (isDirectorOrMaster() || (isActiveUser() && existing().sellerId == request.auth.uid));
+
+      allow list: if isVerified() &&
+        (isDirectorOrMaster() || (isActiveUser() && resource.data.sellerId == request.auth.uid));
+
+      allow create: if isVerified() &&
+        isValidId(studentId) &&
+        isActiveUser() &&
+        isValidStudent(incoming()) &&
+        'paymentMethod' in incoming() &&
+        'paymentStatus' in incoming() &&
+        incoming().paymentStatus == 'aguardando' &&
+        !('paidAt' in incoming()) &&
+        incoming().commissionStatus == 'pendente' &&
+        incoming().enrollmentStatus == 'ativa' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (incoming().sellerId == request.auth.uid || isDirectorOrMaster()) &&
+        exists(/databases/$(database)/documents/users/$(incoming().sellerId)) &&
+        get(/databases/$(database)/documents/users/$(incoming().sellerId)).data.status == 'ativo' &&
+        get(/databases/$(database)/documents/users/$(incoming().sellerId)).data.commissionRate == incoming().commissionRate &&
+        math.abs(incoming().commissionAmount - (incoming().coursePrice * incoming().commissionRate / 100.0)) <= 0.05;
+
+      allow update: if isVerified() &&
+        isValidId(studentId) &&
+        isValidStudent(incoming()) &&
+        incoming().sellerId == existing().sellerId &&
+        incoming().coursePrice == existing().coursePrice &&
+        incoming().commissionRate == existing().commissionRate &&
+        incoming().commissionAmount == existing().commissionAmount &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            isDirectorOrMaster() &&
+            (existing().commissionStatus != 'pago' || isMasterAdmin()) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'fullName', 'cpf', 'email', 'whatsapp', 'courseName', 'paymentMethod', 'paymentStatus', 'notes',
+              'commissionStatus', 'enrollmentStatus', 'paidAt', 'updatedAt'
+            ]) &&
+            (
+              (incoming().commissionStatus == 'pago' && 'paidAt' in incoming() &&
+                (('paidAt' in existing()) ? incoming().paidAt == existing().paidAt : incoming().paidAt == request.time)) ||
+              (incoming().commissionStatus != 'pago' && !('paidAt' in incoming()))
+            )
+          ) ||
+          (
+            isActiveUser() &&
+            existing().sellerId == request.auth.uid &&
+            existing().commissionStatus == 'pendente' &&
+            existing().enrollmentStatus == 'ativa' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'fullName', 'cpf', 'email', 'whatsapp', 'courseName', 'paymentMethod', 'notes', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isVerified() && isValidId(studentId) && isMasterAdmin();
+
+      // --- Subcollection: students/{studentId}/audit_logs/{logId} ---
+      match /audit_logs/{logId} {
+        allow get, list: if isVerified() &&
+          isValidId(studentId) &&
+          exists(/databases/$(database)/documents/students/$(studentId)) &&
+          (
+            isDirectorOrMaster() ||
+            (isActiveUser() && get(/databases/$(database)/documents/students/$(studentId)).data.sellerId == request.auth.uid)
+          );
+
+        allow create: if isVerified() &&
+          isValidId(studentId) &&
+          isValidId(logId) &&
+          isActiveUser() &&
+          isValidAuditLog(incoming()) &&
+          incoming().actorUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          existsAfter(/databases/$(database)/documents/students/$(studentId)) &&
+          (
+            isDirectorOrMaster() ||
+            (
+              getAfter(/databases/$(database)/documents/students/$(studentId)).data.sellerId == request.auth.uid &&
+              incoming().action in ['matricula_criada', 'dados_editados']
+            )
+          );
+
+        allow update, delete: if false;
+      }
+    }
+  }
+}

@@ -1,0 +1,287 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "Perfil de Usuário",
+      "description": "Representa vendedores, diretores e o administrador master com suas permissões e metas de comissão.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 120,
+          "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin_master", "diretor", "vendedor"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ativo", "pendente", "inativo"]
+        },
+        "commissionRate": {
+          "type": "number",
+          "description": "Percentual de comissão padrão do vendedor (0 a 50)."
+        },
+        "monthlyGoal": {
+          "type": "number",
+          "description": "Meta mensal de faturamento em reais."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "name",
+        "email",
+        "role",
+        "status",
+        "commissionRate",
+        "monthlyGoal",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TeamInvite": {
+      "title": "Convite de Equipe",
+      "description": "Pré-autorização de acesso por e-mail para vendedores ou diretores.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 120,
+          "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "role": {
+          "type": "string",
+          "enum": ["diretor", "vendedor"]
+        },
+        "commissionRate": {
+          "type": "number"
+        },
+        "monthlyGoal": {
+          "type": "number"
+        },
+        "invitedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "email",
+        "name",
+        "role",
+        "commissionRate",
+        "monthlyGoal",
+        "invitedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StudentEnrollment": {
+      "title": "Matrícula de Aluno",
+      "description": "Registro de aluno cadastrado pelo vendedor contendo dados obrigatórios, curso, valor vendido, forma/status de pagamento e comissão.",
+      "type": "object",
+      "properties": {
+        "fullName": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "cpf": {
+          "type": "string",
+          "minLength": 14,
+          "maxLength": 14,
+          "pattern": "^\\d{3}\\.\\d{3}\\.\\d{3}-\\d{2}$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 120,
+          "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+        },
+        "whatsapp": {
+          "type": "string",
+          "minLength": 14,
+          "maxLength": 15,
+          "pattern": "^\\(\\d{2}\\)\\s\\d{4,5}-\\d{4}$"
+        },
+        "courseName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "coursePrice": {
+          "type": "number"
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["pix", "cartao", "boleto", "outro"]
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["aguardando", "confirmado"]
+        },
+        "commissionRate": {
+          "type": "number"
+        },
+        "commissionAmount": {
+          "type": "number"
+        },
+        "commissionStatus": {
+          "type": "string",
+          "enum": ["pendente", "aprovado", "pago", "cancelado"]
+        },
+        "enrollmentStatus": {
+          "type": "string",
+          "enum": ["ativa", "concluida", "cancelada"]
+        },
+        "sellerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sellerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "paidAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "fullName",
+        "cpf",
+        "email",
+        "whatsapp",
+        "courseName",
+        "coursePrice",
+        "paymentMethod",
+        "paymentStatus",
+        "commissionRate",
+        "commissionAmount",
+        "commissionStatus",
+        "enrollmentStatus",
+        "sellerId",
+        "sellerName",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AuditLog": {
+      "title": "Registro de Auditoria",
+      "description": "Histórico imutável de ações realizadas em uma matrícula ou comissão.",
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "matricula_criada",
+            "pagamento_aluno_confirmado",
+            "pagamento_aluno_pendente",
+            "comissao_aprovada",
+            "comissao_paga",
+            "comissao_cancelada",
+            "dados_editados"
+          ]
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 240
+        },
+        "actorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "actorName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "actorRole": {
+          "type": "string",
+          "enum": ["admin_master", "diretor", "vendedor"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["action", "summary", "actorUid", "actorName", "actorRole", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Perfis dos usuários do sistema (vendedores, diretores e administrador master)."
+    },
+    "/team_invites/{inviteEmail}": {
+      "schema": { "$ref": "#/entities/TeamInvite" },
+      "description": "Convites pré-autorizados por e-mail para entrada imediata como vendedor ou diretor."
+    },
+    "/students/{studentId}": {
+      "schema": { "$ref": "#/entities/StudentEnrollment" },
+      "description": "Alunos matriculados pelos vendedores com pagamento, valor vendido e comissão."
+    },
+    "/students/{studentId}/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Histórico imutável de auditoria das alterações financeiras e cadastrais da matrícula."
+    }
+  }
+}

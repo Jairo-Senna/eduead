@@ -1,0 +1,6 @@
+{
+  "name": "EduGestão EAD — Matrículas e Comissões",
+  "description": "Sistema de cadastro de alunos para plataforma EAD com controle de comissões, contas para vendedores, diretor e administrador master, e relatórios por período.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

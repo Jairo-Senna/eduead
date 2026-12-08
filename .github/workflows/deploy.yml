@@ -26,7 +26,7 @@ jobs:
         with:
           node-version: 22
 
-      - n- name: Instalar dependências
+      - name: Instalar dependências
         run: npm install --legacy-peer-deps
 
       - name: Build de produção
